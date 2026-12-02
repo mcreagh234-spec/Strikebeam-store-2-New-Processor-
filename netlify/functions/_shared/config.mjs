@@ -12,3 +12,18 @@ export function altCheckoutConfig() {
 export function siteUrl() {
   return (process.env.SITE_URL || process.env.URL || "").replace(/\/+$/, "") || "https://thestrikebeam.store";
 }
+
+/** Chewick Pay-by-Link config. null while any required secret is missing (checkout falls back). */
+export function chewickConfig() {
+  const apiKey = process.env.CHEWICK_API_KEY?.trim();
+  const username = process.env.CHEWICK_USERNAME?.trim();
+  const password = process.env.CHEWICK_PASSWORD?.trim();
+  const base = (process.env.CHEWICK_BASE_URL?.trim() || "https://merchant-gw.chewick.com").replace(/\/+$/, "");
+  const rate = Number(process.env.USD_AZN_RATE) || 1.70; // USD cents × rate = AZN qəpik
+  return apiKey && username && password ? { apiKey, username, password, base, rate } : null;
+}
+
+/** Secret added to the Callback URL registered with Chewick, to verify callbacks come from Chewick. */
+export function chewickCallbackSecret() {
+  return process.env.CHEWICK_CALLBACK_SECRET?.trim() || "";
+}

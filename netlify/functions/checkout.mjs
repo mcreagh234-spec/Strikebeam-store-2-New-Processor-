@@ -1,9 +1,8 @@
-// Checkout handoff: the browser POSTs which items (never prices); this builds the signed handoff
-// from catalog.json and returns { url } to redirect to, or { unavailable: true } to fall back.
-import { altCheckoutConfig } from "./_shared/config.mjs";
+// Checkout: the browser POSTs which items (never prices); this prices them from catalog.json,
+// creates a Chewick Pay-by-Link for the order (USD → AZN), and returns { url } to redirect to,
+// or { unavailable: true } to fall back. Amounts are converted to AZN qəpik (Chewick is AZN-only).
+import { chewickConfig } from "./_shared/config.mjs";
 import { resolveVariant, CAT } from "./_shared/catalog.mjs";
-import { signedHeaders } from "./_shared/signing.mjs";
-import { acceptedCheckoutUrl, CONNECTOR_VERSION, PROTOCOL_VERSION } from "./_shared/endpoints.mjs";
 
 export const config = { path: "/api/checkout" };
 
@@ -13,11 +12,11 @@ let failedUntil = 0; // per instance: remember a failure for 10 minutes
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-export default async (req, context) => {
+export default async (req) => {
   const unavailable = () => json({ unavailable: true });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
-  const cfg = altCheckoutConfig();
+  const cfg = chewickConfig();
   if (!cfg || Date.now() < failedUntil) return unavailable();
 
   let payload;
@@ -25,6 +24,9 @@ export default async (req, context) => {
 
   const rawItems = Array.isArray(payload?.items) ? payload.items : [];
   if (!rawItems.length) return unavailable();
+
+  // USD cents × rate = AZN qəpik (e.g. 6900 cents × 1.70 = 11730 qəpik = 117.30 AZN).
+  const toQapik = (usdCents) => Math.max(1, Math.round(usdCents * cfg.rate));
 
   const items = [];
   for (const it of rawItems) {
@@ -34,55 +36,53 @@ export default async (req, context) => {
     const v = resolveVariant(product_id, variant_id);
     if (!v) continue;
     items.push({
-      product_id, variant_id,
-      name: v.name, variant_title: v.variant_title, sku: v.sku, image: v.image,
+      name: (v.variant_title ? `${v.name} – ${v.variant_title}` : v.name).slice(0, 120),
+      amount: toQapik(v.unit_price),
       quantity,
-      unit_price: v.unit_price, compare_at_unit_price: v.compare_at_unit_price,
-      line_total: v.unit_price * quantity,
-      requires_shipping: v.requires_shipping,
-      properties: null, subscription: null,
+      ...(v.image ? { imageUrl: v.image } : {}),
     });
   }
   if (!items.length) return unavailable();
 
-  const session_ref = String(payload.session_ref ?? ("sess_" + Date.now() + Math.random().toString(36).slice(2, 8)));
-  const rawBody = JSON.stringify({
-    v: PROTOCOL_VERSION,
-    request_id: globalThis.crypto?.randomUUID?.() ?? ("req_" + Date.now() + Math.random().toString(36).slice(2)),
-    session_ref,
-    connector_version: CONNECTOR_VERSION,
-    locale: (req.headers.get("accept-language") || "").split(",")[0].trim().slice(0, 20),
-    country: context?.geo?.country?.code || "",
-    landing_url: req.headers.get("referer") || "",
-    referrer: "",
-    customer: { email: String(payload.email ?? "") },
-    cart: {
-      currency: CAT.store?.currency ?? "USD",
-      prices_include_tax: true,
-      items,
-      coupons: Array.isArray(payload.coupons) ? payload.coupons : [],
-      note: String(payload.note ?? ""),
-    },
-  });
+  const validTo = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10); // yyyy-MM-dd, +3 days
 
   try {
-    const res = await fetch(cfg.origin + "/api/custom-store/handoff", {
+    // 1. Authenticate → JWT
+    const loginRes = await fetch(cfg.base + "/v1/merchant/login", {
       method: "POST",
-      headers: signedHeaders(cfg.storeId, cfg.secret, rawBody),
-      body: rawBody,
-      signal: AbortSignal.timeout(5000),
+      headers: { "Content-Type": "application/json", "X-Api-Key": cfg.apiKey },
+      body: JSON.stringify({ username: cfg.username, password: cfg.password }),
+      signal: AbortSignal.timeout(8000),
     });
-    const answer = res.ok ? await res.json() : null;
-    const url = acceptedCheckoutUrl(answer?.checkoutUrl, cfg.origin);
+    const loginData = loginRes.ok ? await loginRes.json().catch(() => null) : null;
+    const jwt = loginData?.data;
+    if (!jwt) throw new Error("login failed, HTTP " + loginRes.status);
+
+    // 2. Create a single-use (DYNAMIC) payment link for this order
+    const linkRes = await fetch(cfg.base + "/v1/payment/links", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Api-Key": cfg.apiKey,
+        "X-Access-Token": "Bearer " + jwt,
+      },
+      body: JSON.stringify({
+        name: ((CAT.store?.name ?? "Order") + " order").slice(0, 120),
+        linkType: "DYNAMIC",
+        transactionCountLimit: 1,
+        validTo,
+        items,
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const linkData = linkRes.ok ? await linkRes.json().catch(() => null) : null;
+    const link = linkData?.data ?? linkData; // response may be wrapped in { data } or raw
+    const url = link?.paymentUrl;
     if (url) return json({ url });
-    if (answer?.standDown === true) {
-      console.warn("[altcheckout] standDown:", answer.reason);
-      return unavailable();
-    }
-    throw new Error("unexpected answer, HTTP " + res.status);
+    throw new Error("no paymentUrl, HTTP " + linkRes.status);
   } catch (e) {
     failedUntil = Date.now() + FAIL_MS;
-    console.error("[altcheckout] handoff failed:", e);
+    console.error("[chewick] checkout failed:", e);
     return unavailable();
   }
 };
