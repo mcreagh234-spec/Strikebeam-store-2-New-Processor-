@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkout — Strike Beam</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="images/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://web.squarecdn.com" crossorigin>
+<link rel="preconnect" href="https://pci-connect.squareup.com" crossorigin>
+<link rel="dns-prefetch" href="https://web.squarecdn.com">
+<link rel="preload" as="script" href="https://web.squarecdn.com/v1/square.js" crossorigin>
+<link rel="stylesheet" href="assets/checkout.css?v=1">
+<script src="assets/checkout.js?v=1" defer></script>
+</head>
+<body>
+
+<header class="co-head">
+  <div class="co-head-in">
+    <a class="co-back" href="index.html" aria-label="Back to shop">‹</a>
+    <a class="co-brand" href="index.html"><img src="images/logo.png" alt="" onerror="this.style.display='none'">Strike<span class="g">Beam</span></a>
+    <span></span>
+  </div>
+</header>
+
+<div class="co-empty" hidden>
+  <h2>Your cart is empty</h2>
+  <p>Add the Strike Beam set to your cart to check out.</p>
+  <a href="index.html">Back to shop</a>
+</div>
+
+<form class="co-wrap co-form" id="co-form" hidden novalidate>
+  <div class="co-main">
+    <p class="co-error" hidden></p>
+
+    <h2 class="co-sec-h">Contact</h2>
+    <div class="co-block">
+      <div class="f"><input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder=" " required><label for="email">Email</label></div>
+      <div class="f"><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder=" "><label for="phone">Phone (optional)</label></div>
+    </div>
+
+    <h2 class="co-sec-h">Shipping address</h2>
+    <div class="co-block">
+      <div class="row2">
+        <div class="f"><input id="firstName" name="firstName" autocomplete="given-name" placeholder=" " required><label for="firstName">First name</label></div>
+        <div class="f"><input id="lastName" name="lastName" autocomplete="family-name" placeholder=" " required><label for="lastName">Last name</label></div>
+      </div>
+      <div class="f"><input id="line1" name="line1" autocomplete="address-line1" placeholder=" " required><label for="line1">Address</label></div>
+      <div class="f"><input id="line2" name="line2" autocomplete="address-line2" placeholder=" "><label for="line2">Apartment, suite, etc. (optional)</label></div>
+      <div class="row3">
+        <div class="f"><input id="city" name="city" autocomplete="address-level2" placeholder=" " required><label for="city">City</label></div>
+        <div class="f" id="state-wrap"></div>
+        <div class="f"><input id="zip" name="zip" autocomplete="postal-code" placeholder=" " required><label for="zip">ZIP</label></div>
+      </div>
+      <div class="f">
+        <select id="country" name="country" autocomplete="country" required>
+          <option value="US" selected>United States</option>
+          <option value="CA">Canada</option>
+          <option value="GB">United Kingdom</option>
+          <option value="AU">Australia</option>
+          <option value="IE">Ireland</option>
+          <option value="NZ">New Zealand</option>
+          <option value="DE">Germany</option>
+          <option value="FR">France</option>
+          <option value="NL">Netherlands</option>
+        </select>
+        <label for="country">Country</label>
+      </div>
+    </div>
+
+    <h2 class="co-sec-h">Payment</h2>
+    <div class="co-block">
+      <div id="card-container"><div class="co-card-ph"><span>Card number</span><span>MM/YY</span><span>CVV</span><span>ZIP</span></div><p class="co-loading">The secure card form loads here once the connection is ready.</p></div>
+      <p class="co-secure">🔒 Encrypted & processed securely by Square. We never see your card number.</p>
+    </div>
+
+    <button type="submit" id="pay-btn" disabled>Pay now</button>
+    <p class="co-fine">By placing your order you agree to our <a href="policies.html">policies</a>. 30-day money-back guarantee.</p>
+  </div>
+
+  <aside class="co-side">
+    <h2 class="co-sec-h">Order summary</h2>
+    <div class="co-lines"></div>
+    <div class="co-ships"></div>
+    <div class="co-row"><span class="muted">Subtotal</span><span class="co-sub-v"></span></div>
+    <div class="co-row"><span class="muted">Shipping</span><span class="co-ship-v"></span></div>
+    <div class="co-total-row"><b>Total</b><b class="co-total"></b></div>
+    <div class="trust-row"><span>🔒 Secure checkout</span><span>🚚 Free shipping</span><span>↩️ 30-day returns</span></div>
+  </aside>
+</form>
+
+<div class="co-overlay" hidden><div class="box"><div class="spin"></div><p>Processing your payment…<br>Please don't close this page.</p></div></div>
+
+</body></html>

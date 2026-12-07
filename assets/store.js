@@ -151,19 +151,10 @@
     const lines = cartLines();
     if (!lines.length) return;
     const btn = $('.checkout'); if (!btn) return;
-    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Loading…';
     const items = lines.map((l) => ({ product_id: l.handle, variant_id: l.tier || null, quantity: l.qty }));
     track('checkout_started', { value: lines.reduce((s, l) => s + linePrice(l) / 100 * l.qty, 0), currency: 'USD', num_items: lines.reduce((s, l) => s + l.qty, 0), items: items.map((i) => i.product_id) });
-    try {
-      const r = await fetch('/api/checkout', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session_ref: sessionRef(), items }),
-      });
-      const d = await r.json().catch(() => null);
-      if (d && d.url) { location.assign(d.url); return; }
-    } catch {}
-    btn.disabled = false; btn.textContent = label;
-    toast('Checkout is temporarily unavailable, please try again in a moment.');
+    // On-site Square checkout: the cart is already in localStorage; checkout.html reads it.
+    location.href = 'checkout.html';
   }
 
   async function submitForm(e, ok) {

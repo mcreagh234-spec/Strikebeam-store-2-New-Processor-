@@ -1,0 +1,129 @@
+// Strike Beam on-site checkout (Square Web Payments — card entry stays on our domain).
+//   GET  → public config for the Square card form.
+//   POST → re-prices the cart from catalog.json, creates a Square order (with shipping address), then charges the card.
+//
+// Netlify → Environment variables:
+//   SQUARE_ACCESS_TOKEN    secret access token (sandbox or production)
+//   SQUARE_LOCATION_ID     Strike Beam location that receives the orders
+//   SQUARE_APPLICATION_ID  application ID (public — "sandbox-sq0idb-…" in test, "sq0idp-…" when live)
+//   SQUARE_ENV             "sandbox" or "production"
+import { resolveVariant, CAT } from "./_shared/catalog.mjs";
+import { randomUUID } from "node:crypto";
+
+export const config = { path: "/api/pay" };
+
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+const clean = (v, n = 200) => String(v ?? "").trim().slice(0, n);
+const ascii = (s) => (s || "").replace(/[^\x21-\x7E]/g, "");
+
+const FRIENDLY = {
+  CARD_DECLINED: "Your card was declined. Please try another card.",
+  GENERIC_DECLINE: "Your card was declined. Please try another card.",
+  INSUFFICIENT_FUNDS: "Your card was declined for insufficient funds.",
+  CVV_FAILURE: "The security code (CVV) is incorrect.",
+  ADDRESS_VERIFICATION_FAILURE: "The billing ZIP code does not match your card.",
+  INVALID_EXPIRATION: "The card expiration date is invalid.",
+  EXPIRATION_FAILURE: "The card is expired.",
+  INVALID_CARD: "The card number is invalid.",
+  INVALID_POSTAL_CODE: "The ZIP / postal code is invalid.",
+  CARD_DECLINED_VERIFICATION_REQUIRED: "Your bank needs extra verification. Please try again.",
+};
+
+export default async (req) => {
+  const token = ascii(process.env.SQUARE_ACCESS_TOKEN);
+  const locationId = ascii(process.env.SQUARE_LOCATION_ID);
+  const appId = ascii(process.env.SQUARE_APPLICATION_ID);
+  const env = (process.env.SQUARE_ENV || "sandbox").toLowerCase() === "production" ? "production" : "sandbox";
+
+  if (req.method === "GET") {
+    if (!appId || !locationId) return json(500, { error: "Checkout is not configured yet." });
+    return json(200, { applicationId: appId, locationId, env });
+  }
+  if (req.method !== "POST") return json(405, { error: "Method not allowed." });
+  if (!token || !locationId) return json(500, { error: "Checkout is not configured yet." });
+
+  let body;
+  try { body = await req.json(); } catch { return json(400, { error: "Bad request." }); }
+  const c = body?.customer || {};
+  const a = c.address || {};
+  const required = { email: c.email, firstName: c.firstName, lastName: c.lastName, line1: a.line1, city: a.city, zip: a.zip, country: a.country };
+  for (const [k, v] of Object.entries(required)) if (!clean(v)) return json(400, { error: "Please fill in your contact and shipping details." });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email)) return json(400, { error: "Please enter a valid email address." });
+  if (!clean(body.sourceId, 500)) return json(400, { error: "Missing payment details." });
+
+  const currency = CAT.store?.currency || "USD";
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  const lineItems = [];
+  let subtotal = 0;
+  for (const it of rawItems) {
+    const v = resolveVariant(String(it.product_id ?? ""), it.variant_id == null || it.variant_id === "" ? null : String(it.variant_id));
+    if (!v) continue;
+    const qty = Math.max(1, Math.min(100, parseInt(it.quantity, 10) || 1));
+    subtotal += v.unit_price * qty;
+    lineItems.push({ name: (v.variant_title ? `${v.name} – ${v.variant_title}` : v.name).slice(0, 500), quantity: String(qty), base_price_money: { amount: v.unit_price, currency } });
+  }
+  if (!lineItems.length) return json(400, { error: "Your cart is empty." });
+
+  const opts = CAT.store?.shipping_options || [];
+  const shipOpt = opts.find((o) => o.id === String(body.shippingId || "")) || opts[0] || { label: "Free Shipping", price_cents: 0 };
+  const shippingFee = shipOpt.price_cents || 0;
+  const total = subtotal + shippingFee;
+
+  if (Number(body.expectedTotal) !== total) return json(409, { error: "Prices have changed — please review your order and try again." });
+
+  const host = env === "production" ? "https://connect.squareup.com" : "https://connect.squareupsandbox.com";
+  const sq = (path, payload) => fetch(`${host}${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Square-Version": "2026-09-16" },
+    body: JSON.stringify(payload),
+  }).then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }));
+
+  const name = `${clean(c.firstName, 80)} ${clean(c.lastName, 80)}`.trim();
+  const address = {
+    address_line_1: clean(a.line1), address_line_2: clean(a.line2) || undefined,
+    locality: clean(a.city, 100), administrative_district_level_1: clean(a.state, 100) || undefined,
+    postal_code: clean(a.zip, 20), country: clean(a.country, 2).toUpperCase(),
+    first_name: clean(c.firstName, 80), last_name: clean(c.lastName, 80),
+  };
+
+  const order = {
+    location_id: locationId,
+    reference_id: `SB-${Date.now().toString(36).toUpperCase()}`,
+    line_items: lineItems,
+    fulfillments: [{
+      type: "SHIPMENT", state: "PROPOSED",
+      shipment_details: { shipping_note: shipOpt.label, recipient: { display_name: name, email_address: clean(c.email), phone_number: clean(c.phone, 30) || undefined, address } },
+    }],
+  };
+  if (shippingFee > 0) order.service_charges = [{ name: shipOpt.label, amount_money: { amount: shippingFee, currency }, calculation_phase: "TOTAL_PHASE", taxable: false }];
+
+  const o = await sq("/v2/orders", { idempotency_key: randomUUID(), order });
+  if (!o.ok || !o.data.order) { console.error("CreateOrder failed", o.status, JSON.stringify(o.data.errors || o.data)); return json(502, { error: "We could not create your order. Please try again." }); }
+  const amt = o.data.order.total_money?.amount;
+  if (amt !== total) { console.error("Total mismatch", amt, total); return json(502, { error: "We could not create your order. Please try again." }); }
+
+  const p = await sq("/v2/payments", {
+    idempotency_key: randomUUID(),
+    source_id: clean(body.sourceId, 500),
+    amount_money: { amount: amt, currency },
+    order_id: o.data.order.id,
+    location_id: locationId,
+    autocomplete: true,
+    buyer_email_address: clean(c.email),
+    shipping_address: address,
+    billing_address: { postal_code: clean(body.billingZip || a.zip, 20), country: address.country },
+    reference_id: order.reference_id,
+    note: `Strike Beam order ${order.reference_id}`,
+  });
+  if (!p.ok || !p.data.payment) {
+    const code = p.data.errors?.[0]?.code;
+    await fetch(`${host}/v2/orders/${o.data.order.id}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Square-Version": "2026-09-16" },
+      body: JSON.stringify({ idempotency_key: randomUUID(), order: { location_id: locationId, version: o.data.order.version, state: "CANCELED" } }),
+    }).catch(() => {});
+    console.error("CreatePayment failed", p.status, JSON.stringify(p.data.errors || p.data));
+    return json(402, { error: FRIENDLY[code] || "Your payment could not be processed. Please check your card details and try again." });
+  }
+  return json(200, { ok: true, orderNumber: order.reference_id, receiptUrl: p.data.payment.receipt_url || null });
+};
