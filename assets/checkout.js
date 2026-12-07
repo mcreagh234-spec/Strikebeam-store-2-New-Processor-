@@ -29,8 +29,8 @@
 
   function renderSummary() {
     const ls = lines();
-    if (!ls.length) { $('#co-form').hidden = true; $('.co-empty').hidden = false; return false; }
-    $('#co-form').hidden = false; $('.co-empty').hidden = true;
+    if (!ls.length) { $('.co-wrap').hidden = true; $('.co-sum-toggle').hidden = true; $('.co-empty').hidden = false; return false; }
+    $('.co-wrap').hidden = false; $('.co-empty').hidden = true;
     let sub = 0;
     $('.co-lines').innerHTML = ls.map((l) => {
       const p = product(l.handle), t = tierOf(l), price = linePrice(l); sub += price;
@@ -48,7 +48,9 @@
     $$('.co-ships input').forEach((r) => (r.onchange = () => { shipId = r.value; renderSummary(); }));
     $('.co-sub-v').textContent = money(sub);
     $('.co-ship-v').textContent = fee ? money(fee) : 'FREE';
+    const shipLbl = $('.co-ship-lbl'); if (shipLbl) shipLbl.textContent = fee ? `Shipping · ${opt.label}` : 'Shipping';
     $('.co-total').textContent = money(totalCents);
+    const sm = $('.co-total-sm'); if (sm) sm.textContent = money(totalCents);
     $('#pay-btn').textContent = `Pay now · ${money(totalCents)}`;
     return true;
   }
@@ -160,6 +162,8 @@
     $('#country').addEventListener('change', renderState);
     $('#co-form').addEventListener('input', (e) => e.target.closest('.f')?.classList.remove('bad'));
     $('#co-form').addEventListener('submit', (e) => { e.preventDefault(); if (card) run((d) => card.tokenize(d)); });
+    const t = $('.co-sum-toggle');
+    if (t) t.addEventListener('click', () => { const open = document.body.classList.toggle('sum-open'); t.setAttribute('aria-expanded', open); });
   }
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', boot) : boot();
 })();

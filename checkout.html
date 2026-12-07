@@ -8,39 +8,30 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://web.squarecdn.com" crossorigin>
 <link rel="preconnect" href="https://pci-connect.squareup.com" crossorigin>
+<link rel="preconnect" href="https://connect.squareup.com" crossorigin>
 <link rel="dns-prefetch" href="https://web.squarecdn.com">
 <link rel="preload" as="script" href="https://web.squarecdn.com/v1/square.js" crossorigin>
-<link rel="stylesheet" href="assets/checkout.css?v=3">
-<script src="assets/checkout.js?v=2" defer></script>
+<link rel="stylesheet" href="assets/checkout.css?v=4">
+<script src="assets/checkout.js?v=3" defer></script>
 </head>
-<body>
-
+<body class="co-body">
 <header class="co-head">
-  <div class="co-head-in">
-    <a class="co-back" href="index.html" aria-label="Back to shop">‹</a>
-    <a class="co-brand" href="index.html"><img src="images/logo.png" alt="Strike Beam"></a>
-    <span></span>
-  </div>
+  <a href="index.html" class="co-back" aria-label="Back to shop">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+  </a>
+  <a href="index.html" class="brand"><img src="images/logo.png" alt="Strike Beam"></a>
 </header>
 
-<div class="co-empty" hidden>
-  <h2>Your cart is empty</h2>
-  <p>Add the Strike Beam set to your cart to check out.</p>
-  <a href="index.html">Back to shop</a>
-</div>
+<button class="co-sum-toggle" type="button" aria-expanded="false"><span>Show order summary <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span><b class="co-total-sm"></b></button>
 
-<form class="co-wrap co-form" id="co-form" hidden novalidate>
-  <div class="co-main">
-    <p class="co-error" hidden></p>
+<div class="co-wrap">
+  <main class="co-main">
+    <form id="co-form" novalidate>
+      <h2>Contact</h2>
+      <div class="f"><input id="email" name="email" type="email" autocomplete="email" placeholder=" " required><label for="email">Email</label></div>
 
-    <h2 class="co-sec-h">Contact</h2>
-    <div class="co-block">
-      <div class="f"><input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder=" " required><label for="email">Email</label></div>
-      <div class="f"><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder=" "><label for="phone">Phone (optional)</label></div>
-    </div>
-
-    <h2 class="co-sec-h">Shipping address</h2>
-    <div class="co-block">
+      <h2>Shipping</h2>
+      <div class="f"><select id="country" name="country" autocomplete="country" required><option value="US" selected>United States</option><option value="CA">Canada</option><option value="GB">United Kingdom</option><option value="AU">Australia</option><option value="IE">Ireland</option><option value="NZ">New Zealand</option><option value="DE">Germany</option><option value="FR">France</option><option value="NL">Netherlands</option></select><label for="country">Country/Region</label></div>
       <div class="row2">
         <div class="f"><input id="firstName" name="firstName" autocomplete="given-name" placeholder=" " required><label for="firstName">First name</label></div>
         <div class="f"><input id="lastName" name="lastName" autocomplete="family-name" placeholder=" " required><label for="lastName">Last name</label></div>
@@ -52,43 +43,50 @@
         <div class="f" id="state-wrap"></div>
         <div class="f"><input id="zip" name="zip" autocomplete="postal-code" placeholder=" " required><label for="zip">ZIP</label></div>
       </div>
-      <div class="f">
-        <select id="country" name="country" autocomplete="country" required>
-          <option value="US" selected>United States</option>
-          <option value="CA">Canada</option>
-          <option value="GB">United Kingdom</option>
-          <option value="AU">Australia</option>
-          <option value="IE">Ireland</option>
-          <option value="NZ">New Zealand</option>
-          <option value="DE">Germany</option>
-          <option value="FR">France</option>
-          <option value="NL">Netherlands</option>
-        </select>
-        <label for="country">Country</label>
+      <div class="f"><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder=" "><label for="phone">Phone (for delivery updates, optional)</label></div>
+
+      <h2>Shipping method</h2>
+      <div class="co-ships" role="radiogroup" aria-label="Shipping method"></div>
+
+      <h2>Payment</h2>
+      <p class="co-sub">All transactions are secure and encrypted.</p>
+      <div class="co-pay">
+        <div class="co-pay-head">
+          <span class="lbl"><span class="dot"></span>Credit card</span>
+          <span class="co-cards">
+            <img src="images/pay/visa.svg" alt="Visa">
+            <img src="images/pay/master.svg" alt="Mastercard">
+            <img src="images/pay/american_express.svg" alt="Amex">
+            <img src="images/pay/discover.svg" alt="Discover">
+          </span>
+        </div>
+        <div class="co-pay-body"><div id="card-container"><p class="co-loading">Secure card form loading…</p></div></div>
       </div>
-    </div>
 
-    <h2 class="co-sec-h">Payment</h2>
-    <div class="co-block">
-      <div id="card-container"><div class="co-card-ph"><span>Card number</span><span>MM/YY</span><span>CVV</span><span>ZIP</span></div><p class="co-loading">The secure card form loads here once the connection is ready.</p></div>
-      <p class="co-secure">🔒 Encrypted & processed securely by Square. We never see your card number.</p>
-    </div>
+      <div class="co-error" role="alert" hidden></div>
+      <button class="co-btn" id="pay-btn" type="submit" disabled>Pay now</button>
+      <p class="co-secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg> Payments are processed securely by Square. We never see or store your card number.</p>
+    </form>
+  </main>
 
-    <button type="submit" id="pay-btn" disabled>Pay now</button>
-    <p class="co-fine">By placing your order you agree to our <a href="policies.html">policies</a>. 30-day money-back guarantee.</p>
-  </div>
-
-  <aside class="co-side">
-    <h2 class="co-sec-h">Order summary</h2>
+  <aside class="co-side" aria-label="Order summary">
     <div class="co-lines"></div>
-    <div class="co-ships"></div>
-    <div class="co-row"><span class="muted">Subtotal</span><span class="co-sub-v"></span></div>
-    <div class="co-row"><span class="muted">Shipping</span><span class="co-ship-v"></span></div>
-    <div class="co-total-row"><b>Total</b><b class="co-total"></b></div>
-    <div class="trust-row"><span>🔒 Secure checkout</span><span>🚚 Free shipping</span><span>↩️ 30-day returns</span></div>
+    <div class="co-totals">
+      <div><span>Subtotal</span><span class="co-sub-v"></span></div>
+      <div><span class="co-ship-lbl">Shipping</span><span class="co-ship-v"></span></div>
+      <div class="co-grand"><span>Total</span><span><b class="co-total"></b></span></div>
+      <p class="co-tax">Free shipping worldwide · secure checkout</p>
+    </div>
   </aside>
-</form>
+</div>
 
-<div class="co-overlay" hidden><div class="box"><div class="spin"></div><p>Processing your payment…<br>Please don't close this page.</p></div></div>
-
+<div class="co-empty" hidden><p>Your cart is empty.</p><a class="co-btn" href="index.html" style="max-width:260px;margin:16px auto 0">Continue shopping</a></div>
+<div class="co-overlay" hidden><div><span class="spin"></span><p>Processing your payment…</p></div></div>
+<footer class="co-foot">
+  <a href="policies.html#shipping">Shipping policy</a>
+  <a href="policies.html#returns">Returns</a>
+  <a href="policies.html#privacy">Privacy</a>
+  <a href="policies.html#terms">Terms</a>
+  <a href="mailto:support@strikebeamusa.com">Contact</a>
+</footer>
 </body></html>
