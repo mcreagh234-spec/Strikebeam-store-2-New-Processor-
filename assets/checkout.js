@@ -30,6 +30,7 @@
   function renderSummary() {
     const ls = lines();
     if (!ls.length) { $('#co-form').hidden = true; $('.co-empty').hidden = false; return false; }
+    $('#co-form').hidden = false; $('.co-empty').hidden = true;
     let sub = 0;
     $('.co-lines').innerHTML = ls.map((l) => {
       const p = product(l.handle), t = tierOf(l), price = linePrice(l); sub += price;
