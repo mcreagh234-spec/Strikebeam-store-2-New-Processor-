@@ -8,6 +8,17 @@ export function altCheckoutConfig() {
   return storeId && secret && origin ? { storeId, secret, origin } : null;
 }
 
+/** Square hosted Checkout config. null while a required secret is missing (checkout falls back). */
+export function squareConfig() {
+  const accessToken = process.env.SQUARE_ACCESS_TOKEN?.trim();
+  const locationId = process.env.SQUARE_LOCATION_ID?.trim();
+  const env = (process.env.SQUARE_ENV?.trim() || "production").toLowerCase();
+  const base = env === "sandbox"
+    ? "https://connect.squareupsandbox.com"
+    : "https://connect.squareup.com";
+  return accessToken && locationId ? { accessToken, locationId, base, env } : null;
+}
+
 /** The shop's public production origin (Netlify provides URL automatically). */
 export function siteUrl() {
   return (process.env.SITE_URL || process.env.URL || "").replace(/\/+$/, "") || "https://thestrikebeam.store";
