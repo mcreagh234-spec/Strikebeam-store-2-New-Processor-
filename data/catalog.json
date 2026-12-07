@@ -2,7 +2,7 @@
   "store": {
     "name": "Strike Beam",
     "currency": "USD",
-    "announcement": "🔥 Black Friday Sale — Up To 45% Off",
+    "announcement": "🎄 Christmas Sale — Up To 45% Off",
     "support_email": "support@strikebeamusa.com",
     "logo": "images/logo.png",
     "theme": {
@@ -44,7 +44,7 @@
       "handle": "strikebeam-infrared-battle-set",
       "featured": true,
       "title": "Strike Beam™ Infrared Battle Set",
-      "urgency": "BLACK FRIDAY · 45% OFF",
+      "urgency": "CHRISTMAS SALE · 45% OFF",
       "price_cents": 6900,
       "compare_at_cents": 12499,
       "images": [
